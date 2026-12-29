@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>LABEL PRINT for Mac | KYTO</title>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; background: #f4f6f8; color: #121920; font: 16px/1.8 system-ui, sans-serif; }
+      main { width: min(92%, 600px); margin: 8vh auto; padding: clamp(24px, 6vw, 48px); background: white; border-radius: 22px; }
+      svg { display: block; width: 72px; height: 72px; margin-bottom: 24px; }
+      h1 { font-size: clamp(32px, 7vw, 48px); letter-spacing: -.04em; line-height: 1.1; margin: 0; }
+      h2 { font-size: 18px; margin: 32px 0 10px; }
+      h3 { font-size: 16px; margin: 20px 0 4px; }
+      h3 + p { margin-top: 0; }
+      p { margin: 10px 0; }
+      small { color: #56606c; }
+      ol { padding-left: 1.4em; margin: 0; }
+      li + li { margin-top: 8px; }
+      a { display: inline-block; background: #112838; color: white; padding: 13px 22px; border-radius: 10px; text-decoration: none; font-weight: 600; }
+      a:hover { background: #24495e; }
+      #release { margin: 26px 0 8px; }
+      section { border-top: 1px solid #dce2e8; margin-top: 28px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <svg aria-hidden="true" viewBox="0 0 64 64">
+        <rect width="64" height="64" rx="14" fill="#080f17"/>
+        <rect x="9" y="11" width="46" height="42" rx="6" fill="white"/>
+        <path fill="#202833" d="M16 18h3v24h-3zM21 18h6v24h-6zM29 18h2v24h-2zM34 18h4v24h-4zM40 18h2v24h-2zM45 18h4v24h-4zM20 46h24v3H20z"/>
+      </svg>
+      <h1>LABEL PRINT</h1>
+      <p>CSVから商品ラベルを作成して、mC-Label3で印刷できるMacアプリです。</p>
+      <div id="release" role="status">最新版を確認しています…</div>
+      <small>macOS 13以降 · Apple Silicon / Intel 対応</small>
+      <section>
+        <h2>初めてインストールする方</h2>
+        <ol>
+          <li>上の「Mac版をダウンロード」をクリックします。</li>
+          <li>「ダウンロード」フォルダを開き、ZIPファイルをダブルクリックします。すでに「LABEL PRINT」があれば、手順3に進みます。</li>
+          <li>「LABEL PRINT」を「アプリケーション」フォルダにドラッグします。</li>
+          <li>「アプリケーション」から「LABEL PRINT」を開き、画面上部の「印刷先プリンター」で使うプリンターを選びます。</li>
+        </ol>
+        <h2>すでにお使いの方</h2>
+        <p>このページからインストールしたアプリは、起動中に最新版を自動でダウンロードします。<strong>アプリを終了すると更新が反映され、次に開いたときから最新版を使えます。</strong></p>
+        <h3>今すぐ更新を確認するには</h3>
+        <p>アプリを開き、Macの画面左上で「LABEL PRINT」→「アップデートを確認…」を選びます。</p>
+        <h3>「アップデートを確認…」が見つからないとき</h3>
+        <p>旧版を終了し、上の手順で最新版を入れてください。同じ名前のアプリがあると表示されたら「置き換える」を選びます。</p>
+      </section>
+    </main>
+    <script>
+      const release = document.getElementById('release');
+      async function showDownload() {
+        const response = await fetch('/updates/macos/appcast.xml', { cache: 'no-store' });
+        if (response.status === 404) {
+          release.textContent = 'Mac版は現在、配布準備中です。';
+          return;
+        }
+        if (!response.ok) throw new Error('appcast');
+        const feed = new DOMParser().parseFromString(await response.text(), 'application/xml');
+        const item = feed.querySelector('channel > item');
+        const build = item?.getElementsByTagNameNS('*', 'version')[0]?.textContent.trim();
+        const version = item?.getElementsByTagNameNS('*', 'shortVersionString')[0]?.textContent.trim();
+        const path = `/updates/macos/LABEL-PRINT-mac-${build}.zip`;
+        const url = item.querySelector('enclosure')?.getAttribute('url');
+        // Build 15 was signed before the distribution site moved.
+        const legacy = build === '15' && url === 'https://kyto.site' + path;
+        if (!/^[1-9]\d{0,3}$/.test(build) || !/^\d+\.\d+\.\d+$/.test(version) ||
+            (!legacy && url !== 'https://label-print.kyto.site' + path)) {
+          throw new Error('invalid release');
+        }
+        const link = document.createElement('a');
+        link.href = path;
+        link.download = '';
+        link.textContent = `Mac版をダウンロード（v${version}）`;
+        release.replaceChildren(link);
+      }
+      showDownload().catch(() => {
+        release.textContent = '最新版を取得できませんでした。時間をおいて再読み込みしてください。';
+      });
+    </script>
+  </body>
+</html>

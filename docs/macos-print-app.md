@@ -21,15 +21,16 @@ lpoptions -p "プリンター名" -l
 
 アプリには`lpstat -e`で表示される登録済みプリンターが一覧表示されます。使用するmC-Label3のオプションに`Custom.WIDTHxHEIGHT`があることを確認します。
 
-## 2. 未署名アプリを入れる
+## 2. Macアプリを入れる
 
-1. 配布された`LABEL-PRINT-mac.zip`を展開します。配布ビルドはApple Silicon MacとIntel Macの両方に対応します。
+1. [LABEL PRINT のMac版配布ページ](https://label-print.kyto.site/)から最新版の `LABEL-PRINT-mac-ビルド番号.zip` をダウンロードし、展開します。macOS 13以降のApple Silicon MacとIntel Macの両方に対応します。
 2. `LABEL PRINT.app`を「アプリケーション」へ移動します。
 3. アプリを一度開きます。
-4. 未確認の開発元という警告が出た場合は、アプリを閉じてから「システム設定」>「プライバシーとセキュリティ」>「このまま開く」を選択します。Gatekeeper全体を無効にしないでください。
-5. Downloadsへのアクセスを求められた場合は許可します。
+4. Downloadsへのアクセスを求められた場合は許可します。
 
-未署名アプリはアップデート時にも同様の確認が必要になる場合があります。配布元とZIPの内容を確認したうえで開いてください。
+既に `LABEL PRINT.app` を使っているMacでは、アプリを終了してから、新しい配布版で置き換えます。更新対応版は起動中にバックグラウンドで更新を確認・ダウンロードし、終了時に適用します。手動で確認する場合は、メニューバーの「LABEL PRINT」>「アップデートを確認…」を選びます。インストール先によってはmacOSから管理者の承認を求められます。
+
+旧配布版やローカル確認用の無署名ビルドで、未確認の開発元という警告が出た場合は、配布元を確認した上で、アプリを閉じて「システム設定」>「プライバシーとセキュリティ」>「このまま開く」を選択します。
 
 ## 3. LABEL PRINT.appから印刷する
 
@@ -41,15 +42,36 @@ lpoptions -p "プリンター名" -l
 
 `OK:`はCUPSが印刷ジョブを受け付けたことを示し、用紙への物理印刷完了は保証しません。
 
-## 配布用ZIPを作る
+## Mac版の自動配布
 
-開発用Macで次を実行します。
+このMacにログイン中は、専用のLaunchAgentが5分おきにGitHubの `main` を確認します。該当コミットの `CI`（push）の成功後に、そのコミットを別フォルダに取得し、Apple Silicon・Intel両対応のMac版をビルドします。開発中のファイルは入りません。複数の変更が続いた場合は、公開直前にも最新のコミットか確認します。
+
+Developer ID署名、Apple公証、Sparkle署名、配布ZIPの検証に通った版を [配布サイト](https://label-print.kyto.site/) に公開します。次のバージョンとビルド番号は署名済みの[公開情報](https://label-print.kyto.site/updates/macos/appcast.xml)から自動的に決まります。既存の v1.0.14 は旧URLから同じ更新情報へHTTPSで転送されます。旧版の番号付きZIPと旧URLの転送設定は維持します。
+
+### 署名用Macの設定
+
+- 初回配布した公証済みの `dist-macos/release-15/LABEL PRINT.app` と配布ZIP、同じDeveloper ID ApplicationとSparkleの署名鍵、Apple公証用のキーチェーンプロファイル `label-print-notary` を使います。
+- このMacでXcode、Node.js、GitHub CLI、Wranglerを使用できることを確認します。GitHub CLIはCIの読み取り、Wranglerは専用Worker `kyto-label-print` の公開に使います。ログイン情報の更新や初回のキーチェーンの許可はこのMacで行います。
+- インストール時は配布先の `CLOUDFLARE_ACCOUNT_ID` を指定し、`zsh scripts/install-mac-publisher.sh` を実行します。署名用Macは1台で運用します。配布処理自体を変更するときは、内容を確認し、下記の停止操作後に再インストールします。
+
+### 状態確認と停止
+
+```sh
+root="$HOME/Library/Application Support/LabelPrintPublisher"
+node "$root/auto-release.mjs" --check
+tail -n 40 "$root/publish.log"
+launchctl print "gui/$(id -u)/site.kyto.label-print.publisher"
+```
+
+停止する場合はビルドの終了後に `launchctl bootout "gui/$(id -u)/site.kyto.label-print.publisher"` を実行します。配布済みのアプリは引き続き公開中の更新情報を確認できます。
+
+自動更新なしのローカル確認用ビルドは、従来どおり次のコマンドで作れます。
 
 ```sh
 zsh scripts/build-label-print-mac-app.sh
 ```
 
-配布するファイルは`dist-macos/LABEL-PRINT-mac.zip`です。これはDeveloper IDで署名・公証していないため、少人数の信頼できる利用者だけへ配布してください。
+ローカル確認用の出力は `dist-macos/LABEL-PRINT-mac.zip` です。
 
 ## エラー別の対処
 

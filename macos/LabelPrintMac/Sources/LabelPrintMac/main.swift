@@ -2,6 +2,9 @@ import AppKit
 import Foundation
 import Network
 import WebKit
+#if LABEL_PRINT_UPDATER
+import Sparkle
+#endif
 
 private let printURLScheme = "fountain-label-print"
 private let printerSettingsMessageName = "printerSettings"
@@ -208,7 +211,7 @@ private final class BundledWebServer: @unchecked Sendable {
 }
 
 @MainActor
-private final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate,
+private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate,
   WKDownloadDelegate, WKScriptMessageHandlerWithReply
 {
   private var mainWindow: NSWindow?
@@ -218,8 +221,19 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDe
   private var pendingPrintJobs: [String: PendingPrintJob] = [:]
   private var activePrintDownloads: [ObjectIdentifier: ActivePrintDownload] = [:]
   private var printJobStates: [String: PrintJobState] = [:]
+  #if LABEL_PRINT_UPDATER
+  private let updaterController = SPUStandardUpdaterController(
+    startingUpdater: false,
+    updaterDelegate: nil,
+    userDriverDelegate: nil
+  )
+  #endif
 
   func applicationDidFinishLaunching(_ notification: Notification) {
+    #if LABEL_PRINT_UPDATER
+    installUpdateMenu()
+    updaterController.startUpdater()
+    #endif
     createMainWindow()
     registerURLHandler()
     loadBundledWebApp()
@@ -233,6 +247,44 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDe
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
     true
   }
+
+  #if LABEL_PRINT_UPDATER
+  func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    canCloseWhilePrinting() ? .terminateNow : .terminateCancel
+  }
+
+  func windowShouldClose(_ sender: NSWindow) -> Bool {
+    canCloseWhilePrinting()
+  }
+
+  private func canCloseWhilePrinting() -> Bool {
+    guard !activePrintDownloads.isEmpty || !runningProcesses.isEmpty else { return true }
+    showError("印刷ジョブを送信しています。送信が終わってから終了してください。")
+    return false
+  }
+
+  private func installUpdateMenu() {
+    let menuBar = NSMenu()
+    let applicationMenuItem = NSMenuItem()
+    let applicationMenu = NSMenu(title: "LABEL PRINT")
+    let checkForUpdates = NSMenuItem(
+      title: "アップデートを確認…",
+      action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)),
+      keyEquivalent: ""
+    )
+    checkForUpdates.target = updaterController
+    applicationMenu.addItem(checkForUpdates)
+    applicationMenu.addItem(.separator())
+    applicationMenu.addItem(
+      withTitle: "LABEL PRINTを終了",
+      action: #selector(NSApplication.terminate(_:)),
+      keyEquivalent: "q"
+    )
+    applicationMenuItem.submenu = applicationMenu
+    menuBar.addItem(applicationMenuItem)
+    NSApp.mainMenu = menuBar
+  }
+  #endif
 
   func applicationWillTerminate(_ notification: Notification) {
     webServer?.stop()
@@ -273,6 +325,9 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDe
     window.minSize = NSSize(width: 760, height: 600)
     window.contentView = browser
     window.isReleasedWhenClosed = false
+    #if LABEL_PRINT_UPDATER
+    window.delegate = self
+    #endif
     window.center()
     window.makeKeyAndOrderFront(nil)
 

@@ -71,7 +71,7 @@ React画面とSwift側は、`WKWebView`のメッセージ連携で通信しま�
 3. ZIPをDownloadsへ保存し、保存完了後に同梱の印刷スクリプトを起動します。
 4. 印刷スクリプトがZIPを検証し、各ページを指定寸法のCUPSジョブとしてmC-Label3へ送信します。
 
-このプロジェクトに、常時起動するAPIサーバーやクラウド側のバックエンドはありません。Cloudflare Pages版も静的なWebファイルだけで動作します。React側を変更して`npm run build`すると`dist/`は更新されますが、すでに配布した`.app`の中身は自動更新されません。Mac版へ反映するには`zsh scripts/build-label-print-mac-app.sh`で再ビルドし、配布用ZIPを再配布する必要があります。将来、別のバックエンドを追加しても自動では`.app`にコピーされないため、配置方法または接続先を別途設計します。
+Web版はCloudflare Pagesが配信します。Mac版は署名用MacでGitHubの `main` のCI成功を確認してからビルド・署名・公証し、[配布サイト](https://label-print.kyto.site/)に公開します。更新対応版は起動中に更新を取得し、終了時に適用します。[Mac版の自動配布](docs/macos-print-app.md#mac版の自動配布)を参照してください。
 
 ## 別のMacでmC-Label3直接印刷を設定する
 
@@ -79,7 +79,7 @@ Macごとに次の設定が必要です。
 
 1. mC-Label3のmacOSドライバーをインストールし、プリンターを追加します。
 2. 配布された`LABEL-PRINT-mac.zip`を展開し、`LABEL PRINT.app`を「アプリケーション」へ移動します。配布ビルドはApple Silicon MacとIntel Macの両方に対応します。
-3. `LABEL PRINT.app`を開きます。未署名アプリの警告が出た場合は、内容を確認して「システム設定」>「プライバシーとセキュリティ」から「このまま開く」を選択します。
+3. 「アプリケーション」から「LABEL PRINT」を開きます。以降はアプリが自動で更新を確認します。
 4. アプリ上部の「印刷先プリンター」で使用するmC-Label3を選択します。選択内容はそのMacに保存されます。
 5. アプリ内でCSVを読み込み、ラベルを確認して「mC-Label3で印刷」を押します。
 
