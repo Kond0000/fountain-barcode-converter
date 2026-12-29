@@ -35,7 +35,10 @@ team=$(plutil -extract team raw -o - macos/release.json)
 codesign --verify -R "=anchor apple generic and certificate leaf[subject.OU] = \"$team\"" "$app"
 codesign -d --extract-certificates="$work/cert" "$app"
 p12password=$(openssl rand -hex 32)
-print -rn -- "$p12password" | swift scripts/export-mac-identity.swift "$work/cert0" | register DEVELOPER_ID_P12
+p12=$(print -rn -- "$p12password" | swift scripts/export-mac-identity.swift "$work/cert0")
+[[ -n "$p12" && ${#p12} -lt 48000 ]] || { print -u2 '証明書の書き出しに失敗しました'; exit 1; }
+print -rn -- "$p12" | register DEVELOPER_ID_P12
+unset p12
 print -rn -- "$p12password" | register DEVELOPER_ID_PASSWORD
 unset p12password
 

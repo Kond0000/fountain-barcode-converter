@@ -15,9 +15,14 @@ func requireSuccess(_ status: OSStatus) {
 guard CommandLine.arguments.count == 2, isatty(STDOUT_FILENO) == 0,
       let password = readLine(), password.count == 64 else { exit(1) }
 let bytes = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]))
-guard let certificate = SecCertificateCreateWithData(nil, bytes as CFData) else { exit(1) }
+guard let cert = SecCertificateCreateWithData(nil, bytes as CFData),
+      let serial = SecCertificateCopySerialNumberData(cert, nil) else { exit(1) }
+var ref: CFTypeRef?
+let query: [CFString: Any] = [kSecClass:kSecClassCertificate, kSecAttrSerialNumber:serial, kSecReturnRef:true, kSecMatchLimit:kSecMatchLimitOne]
+requireSuccess(SecItemCopyMatching(query as CFDictionary, &ref))
+guard let ref, CFEqual(ref,cert) else { exit(1) }
 var identity: SecIdentity?
-requireSuccess(SecIdentityCreateWithCertificate(nil, certificate, &identity))
+requireSuccess(SecIdentityCreateWithCertificate(nil, ref as! SecCertificate, &identity))
 guard let identity else { exit(1) }
 
 var params = SecItemImportExportKeyParameters()
