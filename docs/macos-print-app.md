@@ -44,26 +44,31 @@ lpoptions -p "プリンター名" -l
 
 ## Mac版の自動配布
 
-このMacにログイン中は、専用のLaunchAgentが5分おきにGitHubの `main` を確認します。該当コミットの `CI`（push）の成功後に、そのコミットを別フォルダに取得し、Apple Silicon・Intel両対応のMac版をビルドします。開発中のファイルは入りません。複数の変更が続いた場合は、公開直前にも最新のコミットか確認します。
+GitHub Actions の [CI](../.github/workflows/ci.yml) が `main` への push を検知します。テストとWeb版ビルドが成功すると、GitHub ホストの macOS ランナーで Apple Silicon・Intel 両対応のアプリを作成します。プルリクエストでは配布ジョブは動きません。
 
-Developer ID署名、Apple公証、Sparkle署名、配布ZIPの検証に通った版を [配布サイト](https://label-print.kyto.site/) に公開します。次のバージョンとビルド番号は署名済みの[公開情報](https://label-print.kyto.site/updates/macos/appcast.xml)から自動的に決まります。既存の v1.0.14 は旧URLから同じ更新情報へHTTPSで転送されます。旧版の番号付きZIPと旧URLの転送設定は維持します。
+公開中の署名付き[更新情報](https://label-print.kyto.site/updates/macos/appcast.xml)を検証し、バージョン末尾とビルド番号を1ずつ増やします。Developer ID署名、Apple公証、Sparkle署名、ZIPの検証後に専用のCloudflare Workerへ公開します。公開直前に main が進んでいた場合は古いビルドを公開しません。既存の v1.0.14 は旧URLから新しい更新情報へ転送されます。旧URLの転送設定と番号付きZIPを保持してください。
 
-### 署名用Macの設定
+### 初回設定
 
-- 初回配布した公証済みの `dist-macos/release-15/LABEL PRINT.app` と配布ZIP、同じDeveloper ID ApplicationとSparkleの署名鍵、Apple公証用のキーチェーンプロファイル `label-print-notary` を使います。
-- このMacでXcode、Node.js、GitHub CLI、Wranglerを使用できることを確認します。GitHub CLIはCIの読み取り、Wranglerは専用Worker `kyto-label-print` の公開に使います。ログイン情報の更新や初回のキーチェーンの許可はこのMacで行います。
-- インストール時は配布先の `CLOUDFLARE_ACCOUNT_ID` を指定し、`zsh scripts/install-mac-publisher.sh` を実行します。署名用Macは1台で運用します。配布処理自体を変更するときは、内容を確認し、下記の停止操作後に再インストールします。
+GitHub の Settings → Environments → `mac-release` で、配布を `main` ブランチだけに制限し、以下を設定します。署名鍵を扱えるため、main とワークフローを変更できる権限は信頼できる管理者に限ります。
 
-### 状態確認と停止
+| 名前 | 内容 |
+| --- | --- |
+| `DEVELOPER_ID_P12` | 初回配布と同じ Developer ID Application の秘密鍵付き証明書（パスワード保護したp12のBase64） |
+| `DEVELOPER_ID_PASSWORD` | p12の書き出し時に設定したパスワード |
+| `SPARKLE_PRIVATE_KEY` | 初回配布版と同じSparkle鍵を `generate_keys --account jp.fountain.labelprint -x` で書き出した内容 |
+| `APPLE_ID` | Apple Developerに登録したメールアドレス |
+| `APPLE_APP_PASSWORD` | Apple公証専用のアプリ用パスワード |
+| `CLOUDFLARE_API_TOKEN` | 配布先アカウントでWorkers Scriptsの編集に使えるトークン |
+| `CLOUDFLARE_ACCOUNT_ID` | 配布先のアカウントID。この項目だけ Environment variable に登録 |
 
-```sh
-root="$HOME/Library/Application Support/LabelPrintPublisher"
-node "$root/auto-release.mjs" --check
-tail -n 40 "$root/publish.log"
-launchctl print "gui/$(id -u)/site.kyto.label-print.publisher"
-```
+`macos/release.json` には配布済みアプリの公開鍵・チームID・バンドルIDだけを記録します。秘密鍵やパスワードはリポジトリに含めません。秘密情報が足りない場合、CIは動作確認用のアプリをビルドし、公開前にエラーで停止します。署名・公証に失敗した場合も公開を中止します。
 
-停止する場合はビルドの終了後に `launchctl bootout "gui/$(id -u)/site.kyto.label-print.publisher"` を実行します。配布済みのアプリは引き続き公開中の更新情報を確認できます。
+### 公開の確認
+
+GitHubの Actions → CI → Mac release でログを確認できます。設定を直した場合は最新の main の実行で「Re-run failed jobs」を選びます。手動で配布を始める場合は「Run workflow」で main を指定します。手動の再実行も公開済みの版から次の番号を採番するため、正常公開済みのジョブは再実行しないでください。
+
+[配布ページ](https://label-print.kyto.site/)でバージョンを確認できます。インストール済みのMacで「LABEL PRINT」→「アップデートを確認…」を選び、更新後に印刷先の設定が引き継がれることを確認します。
 
 自動更新なしのローカル確認用ビルドは、従来どおり次のコマンドで作れます。
 

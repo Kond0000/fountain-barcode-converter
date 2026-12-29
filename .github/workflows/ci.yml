@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,10 +14,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -29,3 +30,84 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  mac-release:
+    name: Mac release
+    needs: test-and-build
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: macos-15
+    timeout-minutes: 60
+    environment: mac-release
+    concurrency:
+      group: label-print-mac-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+      - name: Check main and verify published signatures
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node macos/auto-release.mjs plan
+      - name: Install locked dependencies
+        if: steps.plan.outputs.build
+        run: npm ci --ignore-scripts --no-fund --no-audit
+      - name: Check release credentials
+        if: steps.plan.outputs.build
+        id: auth
+        shell: bash
+        env:
+          DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          DEVELOPER_ID_PASSWORD: ${{ secrets.DEVELOPER_ID_PASSWORD }}
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          missing=()
+          for key in DEVELOPER_ID_P12 DEVELOPER_ID_PASSWORD SPARKLE_PRIVATE_KEY APPLE_ID APPLE_APP_PASSWORD CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            if [[ -z "${!key}" ]]; then missing+=("$key"); fi
+          done
+          if [[ ${#missing[@]} -gt 0 ]]; then
+            echo "::warning::mac-release: 設定待ち ${missing[*]}"
+            echo "Mac版の公開に必要な設定: ${missing[*]}" >> "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build and verify a non-distributable preview if credentials are missing
+        if: steps.auth.outputs.ready == 'false'
+        run: |
+          zsh scripts/build-label-print-mac-app.sh --updater-preview "${{ steps.plan.outputs.version }}" "${{ steps.plan.outputs.build }}"
+          node macos/auto-release.mjs preview
+          echo "::error::Mac版の署名・公証・公開に必要な設定を mac-release に登録してください。"
+          exit 1
+      - name: Prepare temporary signing keychain
+        if: steps.auth.outputs.ready == 'true'
+        env:
+          DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          DEVELOPER_ID_PASSWORD: ${{ secrets.DEVELOPER_ID_PASSWORD }}
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: zsh scripts/mac-ci-keychain.sh setup
+      - name: Sign, notarize and sign the update feed
+        if: steps.auth.outputs.ready == 'true'
+        run: zsh scripts/build-label-print-mac-app.sh --release "${{ steps.plan.outputs.version }}" "${{ steps.plan.outputs.build }}"
+      - name: Remove temporary keychain
+        if: always() && steps.auth.outputs.ready == 'true'
+        run: zsh scripts/mac-ci-keychain.sh cleanup
+      - name: Verify notarized app, publish and verify live distribution
+        if: steps.auth.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node macos/auto-release.mjs publish

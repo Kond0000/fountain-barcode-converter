@@ -84,15 +84,23 @@ if [[ "$MODE" != --local ]]; then
     TOOL_DIR="$SPARKLE_DIR/bin"
   fi
   if [[ "$MODE" == --release ]]; then
+    SIGN_ARGS=(--account "$SPARKLE_ACCOUNT")
+    if [[ -n "${LABEL_PRINT_SPARKLE_KEY_FILE:-}" ]]; then
+      SIGN_ARGS=(--ed-key-file "$LABEL_PRINT_SPARKLE_KEY_FILE")
+    fi
     PUBLISHED_FEED="$WORK_DIR/published.xml"
     /usr/bin/curl --fail --silent --show-error --retry 2 --output "$PUBLISHED_FEED" \
       "$UPDATE_BASE_URL/appcast.xml" || die "$UPDATE_BASE_URL の更新情報を確認できません"
-    "$TOOL_DIR/sign_update" --account "$SPARKLE_ACCOUNT" --verify "$PUBLISHED_FEED" ||
+    "$TOOL_DIR/sign_update" "${SIGN_ARGS[@]}" --verify "$PUBLISHED_FEED" ||
       die "公開済みの更新情報を現在のSparkle署名鍵で検証できません"
     PUBLISHED_BUILD=$(/usr/bin/xmllint --xpath 'string((//*[local-name()="item"]/*[local-name()="version"])[1])' "$PUBLISHED_FEED")
     [[ "$PUBLISHED_BUILD" =~ '^[1-9][0-9]{0,3}$' ]] || die "公開済みのビルド番号が不正です"
     (( BUILD_NUMBER > PUBLISHED_BUILD )) || die "ビルド番号は公開済みの $PUBLISHED_BUILD より大きくしてください"
-    PUBLIC_KEY=$("$TOOL_DIR/generate_keys" --account "$SPARKLE_ACCOUNT" -p)
+    if [[ -n "${LABEL_PRINT_SPARKLE_KEY_FILE:-}" ]]; then
+      PUBLIC_KEY=$(/usr/bin/plutil -extract publicKey raw -o - "$ROOT_DIR/macos/release.json")
+    else
+      PUBLIC_KEY=$("$TOOL_DIR/generate_keys" --account "$SPARKLE_ACCOUNT" -p)
+    fi
   else
     PUBLIC_KEY="${LABEL_PRINT_PREVIEW_PUBLIC_KEY:-}"
     UPDATE_BASE_URL="${LABEL_PRINT_PREVIEW_FEED_BASE_URL:-$UPDATE_BASE_URL}"
@@ -209,9 +217,9 @@ ARCHIVED_APP="$WORK_DIR/verify-archive/LABEL PRINT.app"
 if [[ "$MODE" == --release ]]; then
   xcrun stapler validate "$ARCHIVED_APP"
   (( $(/usr/bin/stat -f %z "$ZIP_PATH") <= 25 * 1024 * 1024 )) || die "配布ZIPがCloudflare Pagesの25 MiB上限を超えています"
-  "$TOOL_DIR/generate_appcast" --account "$SPARKLE_ACCOUNT" --maximum-deltas 0 \
+  "$TOOL_DIR/generate_appcast" "${SIGN_ARGS[@]}" --maximum-deltas 0 \
     --download-url-prefix "$UPDATE_BASE_URL/" -o "$PUBLISH_DIR/appcast.xml" "$PUBLISH_DIR"
-  "$TOOL_DIR/sign_update" --account "$SPARKLE_ACCOUNT" --verify "$PUBLISH_DIR/appcast.xml"
+  "$TOOL_DIR/sign_update" "${SIGN_ARGS[@]}" --verify "$PUBLISH_DIR/appcast.xml"
 fi
 
 mv "$APP_PATH" "$ARTIFACTS/"

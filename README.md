@@ -71,7 +71,7 @@ React画面とSwift側は、`WKWebView`のメッセージ連携で通信しま�
 3. ZIPをDownloadsへ保存し、保存完了後に同梱の印刷スクリプトを起動します。
 4. 印刷スクリプトがZIPを検証し、各ページを指定寸法のCUPSジョブとしてmC-Label3へ送信します。
 
-Web版はCloudflare Pagesが配信します。Mac版は署名用MacでGitHubの `main` のCI成功を確認してからビルド・署名・公証し、[配布サイト](https://label-print.kyto.site/)に公開します。更新対応版は起動中に更新を取得し、終了時に適用します。[Mac版の自動配布](docs/macos-print-app.md#mac版の自動配布)を参照してください。
+Web版はCloudflare Pagesが配信します。Mac版はGitHub Actionsで `main` のテストとWeb版ビルドの成功後にビルド・署名・公証し、[配布サイト](https://label-print.kyto.site/)に公開します。更新対応版は起動中に更新を取得し、終了時に適用します。[Mac版の自動配布](docs/macos-print-app.md#mac版の自動配布)を参照してください。
 
 ## 別のMacでmC-Label3直接印刷を設定する
 
