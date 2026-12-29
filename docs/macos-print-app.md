@@ -50,6 +50,14 @@ GitHub Actions の [CI](../.github/workflows/ci.yml) が `main` への push を�
 
 ### 初回設定
 
+署名に使ったMacに公証済みの初回配布版がある場合は、プロジェクト内で次のコマンドを実行します。配布先と登録内容を確認してから、画面の案内に従います。
+
+```sh
+zsh scripts/register-mac-secrets.zsh
+```
+
+初回配布時の署名鍵のみを対象に、GitHub CLIで配布環境に登録します。Macのキーチェーンでアクセス確認が出たら対象を確認して許可します。[Apple Account](https://account.apple.com/)のアプリ用パスワードと[Cloudflare APIトークン](https://dash.cloudflare.com/profile/api-tokens)は手元で入力します。設定後に最新のmainの配布を1回開始します。通常のpush時には再登録は不要です。
+
 GitHub の Settings → Environments → `mac-release` で、配布を `main` ブランチだけに制限し、以下を設定します。署名鍵を扱えるため、main とワークフローを変更できる権限は信頼できる管理者に限ります。
 
 | 名前 | 内容 |
