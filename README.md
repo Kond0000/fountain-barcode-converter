@@ -1,6 +1,6 @@
 # LABEL PRINT
 
-任意のCSVヘッダーを動的に解析し、CSV列をラベル項目へ割り当ててCODE128ラベルを作成するReact / TypeScript / Viteアプリです。macOS版は同じ画面を`LABEL PRINT.app`へ内蔵し、PDF保存とmC-Label3への直接印刷を1つのアプリで行います。Cloudflare版はブラウザでPDFを作成できます。
+任意のCSVヘッダーを動的に解析し、CSV列をラベル項目へ割り当ててCODE128ラベルを作成するReact / TypeScript / Viteアプリです。macOS版は同じ画面を`LABEL PRINT.app`へ内蔵し、PDF保存とmC-Label3への直接印刷を1つのアプリで行います。iPad版も同じ画面を内蔵し、ファイルの読み込み・PDF共有・LANまたはBluetooth経由の直接印刷を実装しています。iPad実機での印刷確認は別途必要です。Cloudflare版はブラウザでPDFを作成できます。
 
 PDF保存では、1ラベルを1ページにした「バーコード別ラベルPDF」と、選択商品をA4縦向き・4列×4段の商品カードにまとめた「バーコード一覧PDF」の2種類を作成し、1つのZIPにまとめて保存します。PDFタイトルへ任意の文字を入力すると、一覧PDFのページ見出しとファイル名が「任意テキスト - YYYY年M月D日発行」になります。一覧PDFは商品名、型番（値のみ）、カラー・サイズ、価格、バーコードを1商品につき1枚のカードで掲載し、ラベルの印刷枚数は掲載しません。商品一覧の「一覧PDF画像」から商品ごとにPNG・JPEG・WebP画像を設定すると、比率を維持してカードへ配置します。画像を設定していない商品には、既定の「ドドド」サンプル画像が表示されます。サンプル画像には上下に2mmずつ余白を設け、比率を維持して配置します。個別に設定した商品画像には、この余白を付けません。右下のサイズ表示は白背景のボックスを画像に重ね、画像の一部が隠れることを許容してサイズの文字を読みやすく表示します。
 
@@ -78,14 +78,16 @@ Web版はCloudflare Pagesが配信します。Mac版はGitHub Actionsで `main` 
 Macごとに次の設定が必要です。
 
 1. mC-Label3のmacOSドライバーをインストールし、プリンターを追加します。
-2. 配布された`LABEL-PRINT-mac.zip`を展開し、`LABEL PRINT.app`を「アプリケーション」へ移動します。配布ビルドはApple Silicon MacとIntel Macの両方に対応します。
-3. 「アプリケーション」から「LABEL PRINT」を開きます。以降はアプリが自動で更新を確認します。
+2. [LABEL PRINT のMac版配布ページ](https://label-print.kyto.site/)から最新版のZIPをダウンロードして展開し、`LABEL PRINT.app`を「アプリケーション」へ移動します。配布ビルドはApple Silicon MacとIntel Macの両方に対応します。
+3. `LABEL PRINT.app`を開きます。
 4. アプリ上部の「印刷先プリンター」で使用するmC-Label3を選択します。選択内容はそのMacに保存されます。
 5. アプリ内でCSVを読み込み、ラベルを確認して「mC-Label3で印刷」を押します。
 
 `LABEL PRINT.app`は、画面・PDF生成・印刷処理をすべて内蔵しています。アプリ内で一時的な印刷ZIPをDownloadsへ保存・検証し、mC-Label3へ送ります。CSVの内容とPDFを外部サーバーへ送ることはありません。詳しい確認方法とトラブルシューティングは[Mac印刷アプリ設定](docs/macos-print-app.md)を参照してください。
 
 ## ローカル開発
+
+iPadアプリはMCL32CBIへUSB-Cで充電しながらBluetoothで印刷する構成を初期設定としています。ビルド・署名・実機への導入と接続は [iPad版の導入手順](ios/README.md) を参照してください。Xcodeプロジェクトは `ios/LabelPrint.xcodeproj`、一括ビルドは `npm run package:ipad` です。
 
 必要環境はNode.js 22とnpmです。
 

@@ -1,0 +1,15 @@
+{
+  "originHash" : "627f6228d9d8e9eb9120438e868842b19156d9c7d5d142eafda1d217a0a49efa",
+  "pins" : [
+    {
+      "identity" : "starxpand-sdk-ios",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/star-micronics/StarXpand-SDK-iOS",
+      "state" : {
+        "revision" : "cc1378533bbea55640dbb29481512dadd40bb4f5",
+        "version" : "2.14.1"
+      }
+    }
+  ],
+  "version" : 3
+}

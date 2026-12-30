@@ -27,6 +27,27 @@ button, select, input[type="checkbox"] { cursor: pointer; }
 button:disabled, input:disabled { cursor: not-allowed; opacity: 0.55; }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+.ipad-printer-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; }
+.ipad-printer-controls select { min-width: 0; padding: 8px; border: 1px solid var(--border); border-radius: 5px; background: white; }
+.ipad-connection-control { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+.ipad-connection-control > label { flex: 0 0 auto; }
+.ipad-connection-control select { min-width: 0; flex: 1; padding: 8px; border: 1px solid var(--border); border-radius: 5px; background: white; }
+.ipad-printer-detail { margin: 0; font-size: 11px; line-height: 1.5; color: var(--muted); }
+.is-ipad-app .app-header.has-printer-settings .app-header-inner { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.is-ipad-app button, .is-ipad-app select { min-height: 44px; touch-action: manipulation; }
+.is-ipad-app input[type="text"], .is-ipad-app input[type="number"], .is-ipad-app select { font-size: 16px; }
+.is-ipad-app .pdf-actions { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+.is-ipad-app { padding-bottom: 190px; }
+@media (min-width: 1101px) { .is-ipad-app.has-data { padding-bottom: 0; } }
+@media (max-width: 760px) { .is-ipad-app .pdf-title-control { grid-column: 1 / -1; } }
+@media (max-width: 1100px) {
+  .is-ipad-app .pdf-actions-inner { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .is-ipad-app .pdf-action-context { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+  .is-ipad-app .pdf-title-control { grid-template-columns: auto minmax(0, 1fr); }
+  .is-ipad-app .pdf-title-control > span { white-space: nowrap; }
+  .is-ipad-app .privacy-note { grid-column: 1 / -1; }
+}
+
 .visually-hidden {
   position: absolute !important;
   width: 1px; height: 1px; padding: 0; margin: -1px;
@@ -335,6 +356,7 @@ input[type="checkbox"]:checked::before { transform: rotate(-45deg) scale(1); }
 .pdf-preview-tabs button { min-height: 34px; padding: 6px 14px; border: 1px solid var(--border-dark); border-radius: 4px; background: #fff; color: #465360; font-size: 11px; font-weight: 700; }
 .pdf-preview-tabs button:hover, .pdf-preview-tabs button.is-active { border-color: var(--accent-dark); background: var(--accent-dark); color: #fff; }
 .pdf-preview-toolbar > a { color: var(--accent-dark); font-size: 11px; font-weight: 700; text-underline-offset: 3px; }
+.pdf-preview-toolbar > button { padding: 8px 12px; border: 1px solid var(--border-dark); border-radius: 4px; background: white; color: var(--accent-dark); font-size: 12px; font-weight: 700; }
 .pdf-preview-frame { width: 100%; height: 100%; border: 1px solid var(--border-dark); border-radius: 4px; background: #fff; }
 .pdf-preview-empty { display: grid; place-items: center; margin: 0; border: 1px dashed var(--border-dark); background: #fff; color: var(--muted); font-size: 13px; }
 .work-history-panel { min-height: 220px; padding: 14px; }
