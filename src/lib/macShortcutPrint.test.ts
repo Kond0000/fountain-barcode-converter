@@ -5,6 +5,7 @@ import {
   createMacPrintBundle,
   createMacPrintPageFileName,
   createMacShortcutUrl,
+  getMacAppVersion,
   isMacPrintApp,
   isMacOs,
   MAC_PRINT_SHORTCUT_NAME,
@@ -80,6 +81,12 @@ describe("Mac Shortcut print job", () => {
   it("detects the bundled macOS app from its user agent", () => {
     expect(isMacPrintApp({ platform: "MacIntel", userAgent: "Safari LABELPRINT-MAC/1.0", maxTouchPoints: 0 })).toBe(true);
     expect(isMacPrintApp({ platform: "MacIntel", userAgent: "Safari", maxTouchPoints: 0 })).toBe(false);
+  });
+
+  it("displays only the installed Mac release, ignoring the legacy marker and browser versions", () => {
+    expect(getMacAppVersion("AppleWebKit/605.1.15 LABELPRINT-MAC/1.2.34")).toBe("1.2.34");
+    expect(getMacAppVersion("Safari LABELPRINT-MAC/1.0")).toBeUndefined();
+    expect(getMacAppVersion("Safari/605.1.15")).toBeUndefined();
   });
 
   it("registers the print job with the Mac app before the ZIP download starts", async () => {

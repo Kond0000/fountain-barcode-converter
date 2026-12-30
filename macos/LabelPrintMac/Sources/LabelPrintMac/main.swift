@@ -298,7 +298,8 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
   private func makeBrowser() -> WKWebView {
     let configuration = WKWebViewConfiguration()
     configuration.websiteDataStore = .default()
-    configuration.applicationNameForUserAgent = "LABELPRINT-MAC/1.0"
+    let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+    configuration.applicationNameForUserAgent = "LABELPRINT-MAC/\(version)"
     configuration.preferences.isTextInteractionEnabled = true
     configuration.userContentController.addScriptMessageHandler(
       self,

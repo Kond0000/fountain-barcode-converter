@@ -41,6 +41,7 @@ import { createStoredZip } from "./lib/zip/createStoredZip";
 import {
   createMacPrintBundle,
   createMacPrintAppUrl,
+  getMacAppVersion,
   isMacPrintApp,
   isMacOs,
   launchMacPrintApp,
@@ -92,6 +93,7 @@ export default function App() {
   const [histories, setHistories] = useState<WorkHistorySummary[]>([]);
   const [macAvailable] = useState(isMacOs);
   const [runningInMacApp] = useState(isMacPrintApp);
+  const [macAppVersion] = useState(getMacAppVersion);
   const [runningInIpadApp] = useState(isIpadApp);
   const [ipadPrintMessage, setIpadPrintMessage] = useState("");
   const printInFlightRef = useRef(false);
@@ -441,7 +443,7 @@ export default function App() {
       <header className={`app-header ${runningInMacApp || runningInIpadApp ? "has-printer-settings" : ""}`}>
         <div className="app-header-inner">
           <div className="app-brand">
-            <h1>LABEL PRINT</h1>
+            <h1>LABEL PRINT{macAppVersion && <small className="app-version">v{macAppVersion}</small>}</h1>
             <p>CSVからラベルPDFを作成・mC-Label3へ印刷</p>
           </div>
           {runningInMacApp ? <PrinterSettingsPanel onReadinessChange={setPrinterReadiness} /> : null}

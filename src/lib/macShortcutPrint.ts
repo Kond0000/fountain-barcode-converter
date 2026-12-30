@@ -148,6 +148,11 @@ export function isMacPrintApp(navigatorValue: PlatformNavigator = navigator): bo
   return /LABELPRINT-MAC\//i.test(navigatorValue.userAgent);
 }
 
+export function getMacAppVersion(userAgent = navigator.userAgent): string | undefined {
+  // Older builds used a fixed /1.0 marker regardless of the installed release.
+  return userAgent.match(/\bLABELPRINT-MAC\/(\d+\.\d+\.\d+)(?=\s|$)/i)?.[1];
+}
+
 export function startPdfDownload(bytes: Uint8Array, fileName: string): void {
   startFileDownload(bytes, fileName, "application/pdf");
 }
