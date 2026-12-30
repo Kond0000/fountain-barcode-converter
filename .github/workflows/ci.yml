@@ -35,7 +35,7 @@ jobs:
     name: Mac release
     needs: test-and-build
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 60
     environment: mac-release
     concurrency:
