@@ -9,6 +9,7 @@ let package = Package(
   ],
   targets: [
     .executableTarget(name: "LabelPrintMac"),
+    .testTarget(name: "LabelPrintMacTests", dependencies: ["LabelPrintMac"]),
   ],
   swiftLanguageModes: [.v5],
 )

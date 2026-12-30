@@ -215,7 +215,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
   WKDownloadDelegate, WKScriptMessageHandlerWithReply
 {
   private var mainWindow: NSWindow?
-  private var webView: WKWebView?
+  private var startup: WebAppStartup?
   private var webServer: BundledWebServer?
   private var runningProcesses: [ObjectIdentifier: Process] = [:]
   private var pendingPrintJobs: [String: PendingPrintJob] = [:]
@@ -287,6 +287,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
   #endif
 
   func applicationWillTerminate(_ notification: Notification) {
+    startup?.stop()
     webServer?.stop()
   }
 
@@ -294,7 +295,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     urls.forEach(handlePrintURL)
   }
 
-  private func createMainWindow() {
+  private func makeBrowser() -> WKWebView {
     let configuration = WKWebViewConfiguration()
     configuration.websiteDataStore = .default()
     configuration.applicationNameForUserAgent = "LABELPRINT-MAC/1.0"
@@ -314,7 +315,10 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     browser.navigationDelegate = self
     browser.uiDelegate = self
     browser.allowsMagnification = true
+    return browser
+  }
 
+  private func createMainWindow() {
     let window = NSWindow(
       contentRect: NSRect(x: 0, y: 0, width: 1180, height: 800),
       styleMask: [.titled, .closable, .miniaturizable, .resizable],
@@ -323,7 +327,9 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     )
     window.title = "LABEL PRINT"
     window.minSize = NSSize(width: 760, height: 600)
-    window.contentView = browser
+    let startup = WebAppStartup { [unowned self] in self.makeBrowser() }
+    self.startup = startup
+    window.contentView = startup.container
     window.isReleasedWhenClosed = false
     #if LABEL_PRINT_UPDATER
     window.delegate = self
@@ -332,7 +338,6 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     window.makeKeyAndOrderFront(nil)
 
     mainWindow = window
-    webView = browser
   }
 
   private func loadBundledWebApp() {
@@ -351,7 +356,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
         DispatchQueue.main.async {
           switch result {
           case .success(let url):
-            self?.webView?.load(URLRequest(url: url))
+            self?.startup?.start(url)
           case .failure(let error):
             self?.showError("アプリ画面を開始できませんでした。\(error.localizedDescription)")
           }
@@ -360,6 +365,18 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     } catch {
       showError("アプリ画面を開始できませんでした。\(error.localizedDescription)")
     }
+  }
+
+  func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+    startup?.failed(webView)
+  }
+
+  func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+    startup?.failed(webView)
+  }
+
+  func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+    startup?.failed(webView)
   }
 
   private func registerURLHandler() {
