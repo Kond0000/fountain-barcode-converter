@@ -1,6 +1,9 @@
 node_modules/
 dist/
 dist-macos/
+dist-ipad/
+ios/LabelPrint/Web/
+**/xcuserdata/
 **/.build*/
 .wrangler/
 .dev.vars*

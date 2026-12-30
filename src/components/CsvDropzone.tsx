@@ -1,6 +1,7 @@
 import { useRef, useState, type DragEvent } from "react";
 import type { CsvData } from "../types/csv";
 import { CheckCircleIcon, FileIcon, UploadIcon } from "./Icons";
+import { isIpadApp } from "../lib/ipadPrint";
 
 type CsvDropzoneProps = {
   csvData: CsvData | null;
@@ -62,8 +63,8 @@ export function CsvDropzone({ csvData, loading, onFile, onOpenHistory }: CsvDrop
           <button className="empty-dropzone-button" type="button" onClick={() => inputRef.current?.click()} disabled={loading}>
             <UploadIcon />
             <span>
-              <strong>{loading ? "CSVを読み込み中…" : "CSVファイルをドロップ"}</strong>
-              <small>またはクリックしてファイルを選択</small>
+              <strong>{loading ? "CSVを読み込み中…" : isIpadApp() ? "CSVファイルを選択" : "CSVファイルをドロップ"}</strong>
+              <small>{isIpadApp() ? "「ファイル」からCSVを読み込む" : "またはクリックしてファイルを選択"}</small>
             </span>
           </button>
           <button className="empty-history-button" type="button" onClick={onOpenHistory} disabled={loading}>

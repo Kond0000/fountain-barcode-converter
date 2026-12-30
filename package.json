@@ -8,6 +8,8 @@
     "build": "tsc -p tsconfig.app.json --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "package:ipad": "node scripts/package-ipad.mjs",
+    "test:ipad-connection": "sh scripts/test-ipad-connection.sh",
     "preview:cloudflare": "npm run build && wrangler pages dev dist",
     "deploy:cloudflare": "npm run build && wrangler pages deploy dist --project-name fountain-barcode-converter"
   },

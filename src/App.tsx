@@ -7,6 +7,8 @@ import { LabelSettingsPanel } from "./components/LabelSettings";
 import { PdfActions } from "./components/PdfActions";
 import { PdfPreviewDialog, type PdfPreviewDocument } from "./components/PdfPreviewDialog";
 import { PrinterSettingsPanel } from "./components/PrinterSettings";
+import { IpadPrinterSettings } from "./components/IpadPrinterSettings";
+import { isIpadApp, printIpadLabels } from "./lib/ipadPrint";
 import { ProductGrid, getMatchingPdfImageIndices } from "./components/ProductGrid";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { WorkHistoryDialog } from "./components/WorkHistoryDialog";
@@ -90,6 +92,8 @@ export default function App() {
   const [histories, setHistories] = useState<WorkHistorySummary[]>([]);
   const [macAvailable] = useState(isMacOs);
   const [runningInMacApp] = useState(isMacPrintApp);
+  const [runningInIpadApp] = useState(isIpadApp);
+  const [ipadPrintMessage, setIpadPrintMessage] = useState("");
   const printInFlightRef = useRef(false);
   const restoringHistoryRef = useRef(false);
   const [message, setMessage] = useState<(
@@ -317,7 +321,7 @@ export default function App() {
         { fileName: pdfTitles.tableFileName, bytes: tableBytes },
       ]);
       setPdfDownloads([createZipDownload(archiveBytes, pdfTitles.archiveFileName)]);
-      startMacPrintBundleDownload(archiveBytes, pdfTitles.archiveFileName);
+      if (!runningInIpadApp) startMacPrintBundleDownload(archiveBytes, pdfTitles.archiveFileName);
       let historyDetail = "この作業は端末内の作業履歴にも保存されました。";
       try {
         await saveWorkHistory({ csvData, mapping, rowStates, settings, pdfTitle, productSort });
@@ -326,8 +330,8 @@ export default function App() {
       }
       setMessage({
         tone: "success",
-        title: "PDFをZIPで保存しました",
-        detail: `${totalPages}ページのラベルPDFと、${selectedEntries.length}商品のバーコード一覧PDFを1つのZIPにまとめました。${historyDetail} 保存されない場合は画面下部のボタンから保存してください。`,
+        title: runningInIpadApp ? "PDFのZIPを作成しました" : "PDFをZIPで保存しました",
+        detail: `${totalPages}ページのラベルPDFと、${selectedEntries.length}商品のバーコード一覧PDFを1つのZIPにまとめました。${historyDetail} ${runningInIpadApp ? "画面下部の「PDF ZIPを保存」から保存先を選んでください。" : "保存されない場合は画面下部のボタンから保存してください。"}`,
       });
     } catch (error) {
       setMessage({ tone: "error", ...explainPdfGenerationError(error) });
@@ -338,7 +342,7 @@ export default function App() {
 
   const handleMacPrint = async () => {
     if (printInFlightRef.current) return;
-    if (!macAvailable) {
+    if (!macAvailable && !runningInIpadApp) {
       setMessage({
         tone: "error",
         title: "この端末から直接印刷できません",
@@ -362,11 +366,11 @@ export default function App() {
       });
       return;
     }
-    if (runningInMacApp && !printerReadiness?.canPrint) {
+    if ((runningInMacApp || runningInIpadApp) && !printerReadiness?.canPrint) {
       setMessage({
         tone: "error",
         title: "プリンターの準備が完了していません",
-        detail: `${printerReadiness?.summary ?? "プリンターを確認中です"}。画面上部のプリンター診断を確認してから、もう一度お試しください。`,
+        detail: `${printerReadiness?.summary ?? "プリンターを確認中です"}。${runningInIpadApp ? "画面上部で印刷先を選び、「接続確認」を押してください。" : "画面上部のプリンター診断を確認してから、もう一度お試しください。"}`,
       });
       return;
     }
@@ -379,6 +383,13 @@ export default function App() {
       const barcodeField = mapping.barcode;
       if (selectedEntries.some(({ row }) => !row[barcodeField]?.trim())) {
         throw new Error("印刷対象にバーコード値が空の商品があります。");
+      }
+      if (runningInIpadApp) {
+        await printIpadLabels(selectedEntries, createDefaultLabelElements(mapping, { includeBrand: false }),
+          settings, (progress) => setIpadPrintMessage(progress.message));
+        setMessage({ tone: "success", title: "ラベルをプリンターへ送信しました",
+          detail: `${totalPages}枚を保存した接続方式でmC-Label3へ送信しました。出力されたラベルを確認してください。` });
+        return;
       }
       const jobId = crypto.randomUUID();
       const result = await generateDirectPrintPages(
@@ -404,10 +415,13 @@ export default function App() {
         });
       }
     } catch (error) {
-      setMessage({ tone: "error", ...explainDirectPrintError(error, runningInMacApp) });
+      setMessage(runningInIpadApp
+        ? { tone: "error", title: "印刷を完了できませんでした", detail: error instanceof Error ? error.message : String(error) }
+        : { tone: "error", ...explainDirectPrintError(error, runningInMacApp) });
     } finally {
       printInFlightRef.current = false;
       setPrintingMac(false);
+      setIpadPrintMessage("");
     }
   };
 
@@ -423,14 +437,15 @@ export default function App() {
   ) : null;
 
   return (
-    <div className={`app-shell ${csvData ? "has-data" : ""}`}>
-      <header className={`app-header ${runningInMacApp ? "has-printer-settings" : ""}`}>
+    <div className={`app-shell ${csvData ? "has-data" : ""} ${runningInIpadApp ? "is-ipad-app" : ""}`}>
+      <header className={`app-header ${runningInMacApp || runningInIpadApp ? "has-printer-settings" : ""}`}>
         <div className="app-header-inner">
           <div className="app-brand">
             <h1>LABEL PRINT</h1>
             <p>CSVからラベルPDFを作成・mC-Label3へ印刷</p>
           </div>
           {runningInMacApp ? <PrinterSettingsPanel onReadinessChange={setPrinterReadiness} /> : null}
+          {runningInIpadApp ? <IpadPrinterSettings onReadinessChange={setPrinterReadiness} busy={printingMac} /> : null}
         </div>
       </header>
       <main className={`app-grid ${csvData ? "has-data" : "is-empty"}`}>
@@ -569,10 +584,12 @@ export default function App() {
             downloads={pdfDownloads}
             loading={generating}
             previewLoading={generatingPreview}
-            macAvailable={macAvailable}
-            runningInMacApp={runningInMacApp}
+            macAvailable={macAvailable || runningInIpadApp}
+            runningInMacApp={runningInMacApp || runningInIpadApp}
+            runningInIpadApp={runningInIpadApp}
+            printProgressMessage={ipadPrintMessage}
             macLoading={printingMac}
-            macPrintReady={!runningInMacApp || printerReadiness?.canPrint === true}
+            macPrintReady={!(runningInMacApp || runningInIpadApp) || printerReadiness?.canPrint === true}
             macPrintBlockedReason={printerReadiness?.summary}
             appName={MAC_PRINT_APP_NAME}
             pdfTitle={pdfTitle}

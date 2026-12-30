@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { PdfDownload } from "../lib/pdf/generateLabels";
 import { SettingsDialog } from "./SettingsDialog";
+import { FileSaveLink } from "./FileSaveLink";
 
 export type PdfPreviewDocument = PdfDownload & {
   id: "labels" | "table";
@@ -44,9 +45,9 @@ export function PdfPreviewDialog({ documents, open, onClose }: PdfPreviewDialogP
             ))}
           </div>
           {activeDocument ? (
-            <a href={activeDocument.url} download={activeDocument.fileName}>
+            <FileSaveLink url={activeDocument.url} fileName={activeDocument.fileName}>
               表示中のPDFを保存
-            </a>
+            </FileSaveLink>
           ) : null}
         </div>
         {activeDocument ? (
