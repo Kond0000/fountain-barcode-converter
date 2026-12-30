@@ -26,8 +26,10 @@ function run(cmd, args, cwd, env = {}) {
 function download(url) {
   return execFileSync(
     'curl',
-    ['--proto', '=https', '--fail', '--silent', '--show-error', '--retry', '2', '--max-time', '90', url],
-    { maxBuffer: 26 * 1024 * 1024 },
+    // Keep successful downloads byte-for-byte intact. Only failures emit the status on stdout.
+    ['--proto', '=https', '--fail', '--silent', '--show-error', '--retry', '2',
+      '--max-time', '90', '--write-out', '%{onerror}%{http_code}', url],
+    { maxBuffer: 26 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] },
   )
 }
 
@@ -114,6 +116,22 @@ function plan() {
   console.log('公開中の版:', last.version, '次の版:', version, 'build', build)
 }
 
+// The new feed can reach a distribution edge before its ZIP does.
+export function waitForDeployment(xml, url) {
+  const attempts = 21
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      if (current().equals(xml)) return download(url)
+    } catch (error) {
+      // curl exit codes vary by version. Only retry a confirmed HTTP 404.
+      if (error.stdout?.toString() !== '404') throw error
+      console.log(`公開直後の404を確認しました。配布先への反映待ち (${attempt}/${attempts})`)
+    }
+    if (attempt < attempts) read('sleep', ['3'])
+  }
+  throw Error('配布先で新しい更新情報とZIPを確認できません: ' + url)
+}
+
 function publish(preview) {
   const {build, version, previous} = JSON.parse(readFileSync(planFile))
   const dir = join(home,'dist-macos',(preview?'updater-preview-':'release-')+build)
@@ -139,20 +157,15 @@ function publish(preview) {
   assert.ok(published.equals(current()), 'ビルド中に配布先が変わりました')
   if (!isMain()) return console.log('mainが進んだのでこの版を公開しません')
   run('node_modules/.bin/wrangler',['deploy','--config','macos/wrangler.jsonc','--no-autoconfig'],home)
-  for(let attempt=0;attempt<10;attempt++) {
-    if(current().equals(xml)) {
-      verifyArchive(info,download(info.url))
-      console.log('公開後の署名検証成功:',version, info.url)
-      return
-    }
-    read('sleep',['3'])
-  }
-  throw Error('配布先の更新を確認できません')
+  verifyArchive(info, waitForDeployment(xml, info.url))
+  console.log('公開後の署名検証成功:',version, info.url)
 }
 
-switch (process.argv[2]) {
-  case 'plan': plan(); break
-  case 'preview': publish(true); break
-  case 'publish': publish(false); break
-  default: throw Error('Use plan, preview or publish')
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  switch (process.argv[2]) {
+    case 'plan': plan(); break
+    case 'preview': publish(true); break
+    case 'publish': publish(false); break
+    default: throw Error('Use plan, preview or publish')
+  }
 }
